@@ -14,12 +14,19 @@ defmodule YtSearchWeb.VideoUnavailableTest do
   @upcoming_video_json File.read!("test/support/piped_outputs/upcoming_video.json")
   @upcoming_livestream_json File.read!("test/support/piped_outputs/upcoming_livestream.json")
 
+  @video_only_streams_json File.read!("test/support/piped_outputs/video_streams.json")
+                           |> Jason.decode!()
+                           |> Map.update!("videoStreams", fn streams ->
+                             Enum.filter(streams, & &1["videoOnly"])
+                           end)
+
   @unavailable_channel_id "UCMsgXPD3wzzt8RxHJmXH7hQ"
   @notfound_channel_id "UCMsgXPD3wzzt8RxHJmXHHHH"
   @music_premium_id "dlpKSIvHKKM"
   @no_subtitles_id "4trwogriouregjkl"
   @upcoming_video_id "8t7q628947"
   @upcoming_livestream_id "AAADKSJFKL38"
+  @video_only_id "vidonly1234"
 
   setup do
     Data.default_global_mock(fn
@@ -44,6 +51,9 @@ defmodule YtSearchWeb.VideoUnavailableTest do
       %{method: :get, url: "example.org/streams/#{@upcoming_livestream_id}"} ->
         json(Jason.decode!(@upcoming_livestream_json), status: 500)
 
+      %{method: :get, url: "example.org/streams/#{@video_only_id}"} ->
+        json(@video_only_streams_json)
+
       %{method: :get, url: "sb.example.org/api/skipSegments", query: query_args} = env ->
         youtube_id = query_args |> Keyword.get(:videoID)
 
@@ -61,7 +71,8 @@ defmodule YtSearchWeb.VideoUnavailableTest do
       unavailable_channel_slot: ChannelSlot.create(@unavailable_channel_id),
       notfound_channel_slot: ChannelSlot.create(@notfound_channel_id),
       upcoming_livestream_slot: Slot.create(@upcoming_livestream_id, 0),
-      upcoming_video_slot: Slot.create(@upcoming_video_id, 0)
+      upcoming_video_slot: Slot.create(@upcoming_video_id, 0),
+      video_only_slot: Slot.create(@video_only_id, 0)
     }
   end
 
@@ -130,6 +141,19 @@ defmodule YtSearchWeb.VideoUnavailableTest do
     assert response_content_type(conn, :mp4)
     assert response(conn, 200) != nil
     assert get_resp_header(conn, "yts-failure-code") == ["E03"]
+  end
+
+  test "it gives out E02 when upstream only has video-only streams", %{
+    conn: conn,
+    video_only_slot: slot
+  } do
+    conn =
+      conn
+      |> get(~p"/a/6/sr/#{slot.id}")
+
+    assert response_content_type(conn, :mp4)
+    assert response(conn, 200) != nil
+    assert get_resp_header(conn, "yts-failure-code") == ["E02"]
   end
 
   test "it 404s on unavailable channels", %{conn: conn, unavailable_channel_slot: channel_slot} do

@@ -193,7 +193,7 @@ defmodule YtSearch.MetadataExtractor.Worker do
       {:ok, link}
     else
       Logger.warning("no valid formats found for #{youtube_id}")
-      {:error, :no_valid_video_formats_found}
+      {:error, :no_valid_formats_found}
     end
   end
 
