@@ -1,8 +1,4 @@
-# CLAUDE.md
-
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
-
-## Project Overview
+# Project Overview
 
 YtSearch is a Phoenix backend service that powers a VRChat world providing YouTube search and video functionality. It acts as a proxy between VRChat clients and YouTube/Piped, with specialized optimizations for VRChat's constraints.
 
