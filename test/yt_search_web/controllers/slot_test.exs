@@ -153,7 +153,7 @@ defmodule YtSearchWeb.SlotTest do
   @slipstream_run File.read!("test/support/piped_outputs/slipstream_streams_low_hls.json")
                   |> String.replace("1797667384", @custom_expire)
 
-  test "/sr/ picks the 360p hls variant over 720p hls and itag 18 when prefer_360p is on", %{
+  test "/sr/ picks the 360p hls variant over 720p hls when prefer_360p is on", %{
     conn: conn
   } do
     youtube_config = Application.fetch_env!(:yt_search, YtSearch.Youtube)
