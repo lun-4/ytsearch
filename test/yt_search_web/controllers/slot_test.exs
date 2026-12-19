@@ -150,10 +150,12 @@ defmodule YtSearchWeb.SlotTest do
            ]
   end
 
-  @slipstream_run File.read!("test/support/piped_outputs/slipstream_streams_360p_and_hls.json")
+  @slipstream_run File.read!("test/support/piped_outputs/slipstream_streams_low_hls.json")
                   |> String.replace("1797667384", @custom_expire)
 
-  test "/sr/ picks muxed 360p over 720p hls when prefer_360p is on", %{conn: conn} do
+  test "/sr/ picks the 360p hls variant over 720p hls and itag 18 when prefer_360p is on", %{
+    conn: conn
+  } do
     youtube_config = Application.fetch_env!(:yt_search, YtSearch.Youtube)
     on_exit(fn -> Application.put_env(:yt_search, YtSearch.Youtube, youtube_config) end)
 
@@ -173,8 +175,8 @@ defmodule YtSearchWeb.SlotTest do
     conn_360 = conn |> get(~p"/api/v6/sr/#{slot.id}")
     assert conn_360.status == 302
     [location] = get_resp_header(conn_360, "location")
-    assert location =~ "rr3---sn-ojn4v5-5q.googlevideo.com/videoplayback"
-    assert location =~ "itag=18"
+    assert location =~ "manifest.googlevideo.com/api/manifest/hls_playlist"
+    assert location =~ "/itag/93/"
 
     Application.put_env(:yt_search, YtSearch.Youtube, youtube_config)
     other_slot = insert_slot()
@@ -184,6 +186,7 @@ defmodule YtSearchWeb.SlotTest do
     assert conn_default.status == 302
     [location] = get_resp_header(conn_default, "location")
     assert location =~ "manifest.googlevideo.com/api/manifest/hls_playlist"
+    assert location =~ "/itag/300/"
   end
 
   @run_stream File.read!("test/support/piped_outputs/lofi_stream.json")
