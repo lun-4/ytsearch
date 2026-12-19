@@ -179,7 +179,8 @@ config :tesla, adapter: Tesla.Mock
 config :yt_search, YtSearch.Youtube,
   piped_url: "example.org",
   streams_piped_url: "example.org",
-  sponsorblock_url: "sb.example.org"
+  sponsorblock_url: "sb.example.org",
+  prefer_360p: false
 
 config :yt_search, YtSearch.Ratelimit, ytdlp_search: {1_000_000, 1}
 

@@ -150,6 +150,42 @@ defmodule YtSearchWeb.SlotTest do
            ]
   end
 
+  @slipstream_run File.read!("test/support/piped_outputs/slipstream_streams_360p_and_hls.json")
+                  |> String.replace("1797667384", @custom_expire)
+
+  test "/sr/ picks muxed 360p over 720p hls when prefer_360p is on", %{conn: conn} do
+    youtube_config = Application.fetch_env!(:yt_search, YtSearch.Youtube)
+    on_exit(fn -> Application.put_env(:yt_search, YtSearch.Youtube, youtube_config) end)
+
+    slot = insert_slot()
+
+    Data.default_global_mock(fn
+      %{method: :get, url: "example.org/streams" <> _} ->
+        Tesla.Mock.json(@slipstream_run |> Jason.decode!())
+    end)
+
+    Application.put_env(
+      :yt_search,
+      YtSearch.Youtube,
+      Keyword.put(youtube_config, :prefer_360p, true)
+    )
+
+    conn_360 = conn |> get(~p"/api/v6/sr/#{slot.id}")
+    assert conn_360.status == 302
+    [location] = get_resp_header(conn_360, "location")
+    assert location =~ "rr3---sn-ojn4v5-5q.googlevideo.com/videoplayback"
+    assert location =~ "itag=18"
+
+    Application.put_env(:yt_search, YtSearch.Youtube, youtube_config)
+    other_slot = insert_slot()
+    assert other_slot.youtube_id != slot.youtube_id
+
+    conn_default = build_conn() |> get(~p"/api/v6/sr/#{other_slot.id}")
+    assert conn_default.status == 302
+    [location] = get_resp_header(conn_default, "location")
+    assert location =~ "manifest.googlevideo.com/api/manifest/hls_playlist"
+  end
+
   @run_stream File.read!("test/support/piped_outputs/lofi_stream.json")
               |> String.replace("1691635330", @custom_expire)
   # @expected_stream_url "https://manifest.googlevideo.com/api/manifest/hls_variant/expire/#{@custom_expire}/ei/IvrTZLKgGf_Y1sQPk4KOuAE/ip/2804%3A14d%3A5492%3A8fe8%3A%3A1001/id/jfKfPfyJRdk.2/source/yt_live_broadcast/requiressl/yes/hfr/1/playlist_duration/3600/manifest_duration/3600/demuxed/1/maudio/1/vprv/1/go/1/pacing/0/nvgoi/1/short_key/1/ncsapi/1/keepalive/yes/fexp/24007246%2C51000023/dover/13/itag/0/playlist_type/DVR/sparams/expire%2Cei%2Cip%2Cid%2Csource%2Crequiressl%2Chfr%2Cplaylist_duration%2Cmanifest_duration%2Cdemuxed%2Cmaudio%2Cvprv%2Cgo%2Citag%2Cplaylist_type/sig/AOq0QJ8wRQIhANBnLbXAZIDegOLck5OxexbCOmLLVMKOtqukyUpwVnr1AiAHdQByc0Hm-MPN26SmyYflKk9LA905ahxukvjccfzR5w%3D%3D/file/index.m3u8?host=manifest.googlevideo.com"
