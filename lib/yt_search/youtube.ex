@@ -939,7 +939,20 @@ defmodule YtSearch.Youtube do
       end)
       |> Enum.sort_by(fn stream -> stream["width"] * stream["height"] end, :desc)
 
-    first_filter_results |> Enum.at(0) || second_filter_results |> Enum.at(0)
+    preferred_360p_result =
+      if prefer_360p?() do
+        first_filter_results
+        |> Enum.filter(fn stream -> stream["height"] <= 360 end)
+        |> Enum.at(0)
+      end
+
+    preferred_360p_result || first_filter_results |> Enum.at(0) ||
+      second_filter_results |> Enum.at(0)
+  end
+
+  defp prefer_360p? do
+    Application.fetch_env!(:yt_search, YtSearch.Youtube)
+    |> Keyword.get(:prefer_360p, true)
   end
 
   defp expiry_from_query(uri) do

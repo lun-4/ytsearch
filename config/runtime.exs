@@ -26,7 +26,8 @@ if config_env() in [:dev, :prod] do
   config :yt_search, YtSearch.Youtube,
     piped_url: piped_url,
     streams_piped_url: System.get_env("STREAMS_PIPED_URL") || piped_url,
-    sponsorblock_url: System.get_env("SPONSORBLOCK_URL") || "localhost:8081"
+    sponsorblock_url: System.get_env("SPONSORBLOCK_URL") || "localhost:8081",
+    prefer_360p: System.get_env("YTS_PREFER_360P", "1") != "0"
 end
 
 config :yt_search, YtSearch.ThumbnailAtlas,
