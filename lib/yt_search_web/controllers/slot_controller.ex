@@ -170,7 +170,12 @@ defmodule YtSearchWeb.SlotController do
   end
 
   defp handle_quest_video(conn, slot) do
-    googlevideo? = Application.get_env(:yt_search, YtSearch.Constants)[:redirect_to_googlevideo?]
+    constants = Application.get_env(:yt_search, YtSearch.Constants)
+
+    # let the client's yt-dlp resolve topic uploads on its own
+    googlevideo? =
+      constants[:redirect_to_googlevideo?] and
+        not (constants[:topic_upload_to_yt?] == true and slot.topic)
 
     if googlevideo? do
       case Mp4Link.maybe_fetch_upstream(slot) do

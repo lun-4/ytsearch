@@ -72,6 +72,7 @@ defmodule YtSearchWeb.SearchTest do
 
     verify_single_result(json_response["search_results"] |> Enum.at(0), %{
       "type" => "video",
+      "is_topic" => false,
       "duration" => 638,
       "title" => "I Fed a Bat to My Prairie Dog (Big Ounce Dies)",
       "youtube_id" => "E-iZ-MPQu1Y",
@@ -93,6 +94,7 @@ defmodule YtSearchWeb.SearchTest do
         "thumbnail" => %{"aspect_ratio" => 1.77},
         "title" => "This Kangaroo Saved my Life (dababy kills Kevin)",
         "type" => "video",
+        "is_topic" => false,
         "uploaded_at" => 1_672_963_200,
         "view_count" => 3_384_156,
         "youtube_id" => "ClEcGfH1250"
@@ -114,6 +116,7 @@ defmodule YtSearchWeb.SearchTest do
         "thumbnail" => %{"aspect_ratio" => 1.77},
         "title" => "I Fed a Bat to My Prairie Dog (Big Ounce Dies)",
         "type" => "video",
+        "is_topic" => false,
         "uploaded_at" => 1_691_278_208,
         "view_count" => 40177,
         "youtube_id" => "E-iZ-MPQu1Y"
@@ -132,6 +135,7 @@ defmodule YtSearchWeb.SearchTest do
         "thumbnail" => %{"aspect_ratio" => 1.77},
         "title" => "HATSUNE MIKU DEFEATS RACISM",
         "type" => "video",
+        "is_topic" => false,
         "uploaded_at" => 1_724_770_272,
         "view_count" => 78413,
         "youtube_id" => "zRwxQRWCzZ8"
@@ -148,6 +152,7 @@ defmodule YtSearchWeb.SearchTest do
         "thumbnail" => %{"aspect_ratio" => 1.77},
         "title" => "A robot just swapped my electric car's battery",
         "type" => "video",
+        "is_topic" => false,
         "uploaded_at" => 1_704_762_000,
         "view_count" => 1_869_524,
         "youtube_id" => "hNZy603as5w"
@@ -330,6 +335,37 @@ defmodule YtSearchWeb.SearchTest do
     |> Enum.each(fn res ->
       assert res["youtube_id"] != "UCE-0bs8PtC2nWFgXwtkCUAA"
     end)
+  end
+
+  @piped_rez_search File.read!("test/support/piped_outputs/rez_infinite_search.json")
+
+  test "it flags topic uploads", %{conn: conn} do
+    mock(fn
+      %{method: :get, url: "example.org/search" <> _suffix} ->
+        json(Jason.decode!(@piped_rez_search))
+    end)
+
+    conn =
+      conn
+      |> put_req_header("user-agent", "UnityWebRequest")
+      |> get(~p"/a/6/s?q=whatever")
+
+    by_id =
+      json_response(conn, 200)["search_results"]
+      |> Map.new(fn res -> {res["youtube_id"], res["is_topic"]} end)
+
+    # snippet is "Provided to YouTube by ..."
+    assert by_id["RmqcdK0TMkY"] == true
+    # snippet is a mid-description excerpt, only the missing upload date gives it away
+    assert by_id["8wo6sNbzlYk"] == true
+    # regular uploads and playlists
+    assert by_id["_Z06bKvmK-U"] == false
+    assert by_id["PLnVSKQeK_aPbUZnaViFxSoLZy3-9WqgYz"] == false
+
+    # persisted on the slot for /sr
+    assert Slot.fetch_by_youtube_id("RmqcdK0TMkY").topic
+    assert Slot.fetch_by_youtube_id("8wo6sNbzlYk").topic
+    refute Slot.fetch_by_youtube_id("_Z06bKvmK-U").topic
   end
 
   @piped_upcoming_premiere File.read!(

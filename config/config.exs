@@ -229,6 +229,7 @@ config :yt_search, YtSearch.Constants,
   enable_periodic_tasks: true,
   enable_periodic_janitors: true,
   redirect_to_googlevideo?: true,
+  topic_upload_to_yt?: false,
   extract_cta?: true,
   thumbnails_in_search_page: 32
 
