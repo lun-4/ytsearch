@@ -175,6 +175,55 @@ defmodule YtSearchWeb.SlotTest do
     assert get_resp_header(conn, "location") == ["https://youtube.com/watch?v=#{slot.youtube_id}"]
   end
 
+  defp with_constants(overrides, fun) do
+    original = Application.get_env(:yt_search, YtSearch.Constants)
+    Application.put_env(:yt_search, YtSearch.Constants, Keyword.merge(original, overrides))
+
+    try do
+      fun.()
+    after
+      Application.put_env(:yt_search, YtSearch.Constants, original)
+    end
+  end
+
+  defp sr_location(slot) do
+    build_conn()
+    |> put_req_header("user-agent", "stagefright/1.2 (Linux;Android 12)")
+    |> get(~p"/a/6/sr/#{slot.id}")
+    |> get_resp_header("location")
+  end
+
+  test "topic uploads redirect to youtube only when topic_upload_to_yt? is on" do
+    topic_slot = insert_slot(topic: true)
+    regular_slot = insert_slot()
+
+    Data.default_global_mock(fn
+      %{method: :get, url: "example.org/streams" <> _} ->
+        Tesla.Mock.json(@run1 |> Jason.decode!())
+    end)
+
+    # default (off): topic uploads still go to googlevideo
+    assert sr_location(topic_slot) == [@expected_run1_url]
+
+    with_constants([topic_upload_to_yt?: true], fn ->
+      assert sr_location(topic_slot) == ["https://youtube.com/watch?v=#{topic_slot.youtube_id}"]
+      assert sr_location(regular_slot) == [@expected_run1_url]
+    end)
+  end
+
+  test "slot topic flag is sticky across refreshes" do
+    youtube_id = "topic_sticky"
+    slot = Slot.create(youtube_id, 300)
+    refute slot.topic
+
+    # recently refreshed slots still get upgraded
+    assert Slot.create(youtube_id, 300, topic: true).topic
+    # contexts that can't detect topic-ness don't clear it
+    assert Slot.create(youtube_id, 300, topic: false).topic
+    assert Slot.create(youtube_id, 300).topic
+    assert Slot.fetch_by_youtube_id(youtube_id).topic
+  end
+
   test "it gives 404 on unknown slot ids", %{conn: conn} do
     # i really dont want this test to fail because the generated test
     # slot clashes with a hardcoded one here

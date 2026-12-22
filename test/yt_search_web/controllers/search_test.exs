@@ -361,6 +361,11 @@ defmodule YtSearchWeb.SearchTest do
     # regular uploads and playlists
     assert by_id["_Z06bKvmK-U"] == false
     assert by_id["PLnVSKQeK_aPbUZnaViFxSoLZy3-9WqgYz"] == false
+
+    # persisted on the slot for /sr
+    assert Slot.fetch_by_youtube_id("RmqcdK0TMkY").topic
+    assert Slot.fetch_by_youtube_id("8wo6sNbzlYk").topic
+    refute Slot.fetch_by_youtube_id("_Z06bKvmK-U").topic
   end
 
   @piped_upcoming_premiere File.read!(

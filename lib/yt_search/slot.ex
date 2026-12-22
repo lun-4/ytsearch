@@ -18,6 +18,8 @@ defmodule YtSearch.Slot do
     field(:used_at, :naive_datetime)
     field(:keepalive, :boolean)
     field(:type, :integer)
+    # auto-generated art track ("topic upload"), see YtSearchWeb.Playlist.topic?/2
+    field(:topic, :boolean, default: false)
   end
 
   def type(slot) do
@@ -55,7 +57,16 @@ defmodule YtSearch.Slot do
 
   def changeset(%__MODULE__{} = slot, params) do
     slot
-    |> cast(params, [:id, :youtube_id, :video_duration, :expires_at, :used_at, :keepalive, :type])
+    |> cast(params, [
+      :id,
+      :youtube_id,
+      :video_duration,
+      :expires_at,
+      :used_at,
+      :keepalive,
+      :type,
+      :topic
+    ])
     |> validate_required([:youtube_id, :video_duration, :expires_at, :used_at])
   end
 
@@ -87,6 +98,7 @@ defmodule YtSearch.Slot do
                   duration -> duration |> trunc
                 end,
               keepalive: keepalive,
+              topic: Keyword.get(opts, :topic) == true,
               type:
                 case Keyword.get(opts, :type) do
                   :video -> 0
@@ -112,7 +124,8 @@ defmodule YtSearch.Slot do
                 expires_at: params.expires_at,
                 used_at: params.used_at,
                 type: params.type,
-                keepalive: keepalive
+                keepalive: keepalive,
+                topic: params.topic
               ]
             ]
           )
@@ -139,8 +152,11 @@ defmodule YtSearch.Slot do
   def refresh(%__MODULE__{} = slot, opts) do
     keepalive = Keyword.get(opts, :keepalive)
     keepalive_changed? = keepalive != nil and keepalive != slot.keepalive
+    # topic-ness of a video never changes, so only ever upgrade it. callers that
+    # can't detect it (trending, playlists) must not clear it
+    became_topic? = Keyword.get(opts, :topic) == true and not slot.topic
 
-    if not keepalive_changed? and
+    if not keepalive_changed? and not became_topic? and
          SlotUtilities.recently_refreshed?(slot, SlotUtilities.generate_unix_timestamp()) do
       slot
     else
@@ -152,6 +168,9 @@ defmodule YtSearch.Slot do
         |> SlotUtilities.put_simple_expiration(__MODULE__)
         |> SlotUtilities.put_used()
         |> SlotUtilities.put_opts(opts)
+        |> then(fn params ->
+          if became_topic?, do: Map.put(params, :topic, true), else: params
+        end)
       )
       |> SlotRepo.update!()
     end

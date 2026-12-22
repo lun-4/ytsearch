@@ -102,10 +102,13 @@ defmodule YtSearchWeb.Playlist do
   (the only other dateless results are livestreams/premieres, which are a
   different entity type), and their snippet usually starts with
   "Provided to YouTube by".
+
+  views == -1 entries (charts-sourced trending promoted to videos) carry no
+  date either, so they're never considered.
   """
   def topic?(:video, data) do
     String.starts_with?(data["shortDescription"] || "", "Provided to YouTube by") or
-      (data["uploadedDate"] == nil and data["uploaded"] in [nil, -1])
+      (data["views"] != -1 and data["uploadedDate"] == nil and data["uploaded"] in [nil, -1])
   end
 
   def topic?(_entity_type, _data), do: false
@@ -133,6 +136,8 @@ defmodule YtSearchWeb.Playlist do
   end
 
   defp do_create_playlist_entry_piped(entity_type, data, thumbnail_metadata, youtube_id, opts) do
+    topic? = topic?(entity_type, data)
+
     case entity_type do
       t when t in [:video, :short, :livestream, :playlist] ->
         slot =
@@ -144,7 +149,10 @@ defmodule YtSearchWeb.Playlist do
               YtSearch.Slot.create(
                 youtube_id,
                 data["duration"],
-                opts |> Keyword.put(:entity_type, entity_type) |> Keyword.put(:type, entity_type)
+                opts
+                |> Keyword.put(:entity_type, entity_type)
+                |> Keyword.put(:type, entity_type)
+                |> Keyword.put(:topic, topic?)
               )
           end
 
@@ -198,7 +206,7 @@ defmodule YtSearchWeb.Playlist do
               nil
             end,
           view_count: data["views"],
-          is_topic: topic?(entity_type, data),
+          is_topic: topic?,
           thumbnail: thumbnail_metadata,
           slot_id: "#{slot.id}"
         }
