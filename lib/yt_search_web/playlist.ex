@@ -94,6 +94,22 @@ defmodule YtSearchWeb.Playlist do
     end)
   end
 
+  @doc """
+  Whether a piped stream entry is an auto-generated "art track" (topic upload).
+
+  These live on "- Topic" channels but also on regular artist channels, so the
+  channel name isn't enough. Search results never carry a publish date for them
+  (the only other dateless results are livestreams/premieres, which are a
+  different entity type), and their snippet usually starts with
+  "Provided to YouTube by".
+  """
+  def topic?(:video, data) do
+    String.starts_with?(data["shortDescription"] || "", "Provided to YouTube by") or
+      (data["uploadedDate"] == nil and data["uploaded"] in [nil, -1])
+  end
+
+  def topic?(_entity_type, _data), do: false
+
   defp youtube_id_from_url(url) do
     cond do
       url == nil ->
@@ -182,6 +198,7 @@ defmodule YtSearchWeb.Playlist do
               nil
             end,
           view_count: data["views"],
+          is_topic: topic?(entity_type, data),
           thumbnail: thumbnail_metadata,
           slot_id: "#{slot.id}"
         }
